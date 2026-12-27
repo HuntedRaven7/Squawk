@@ -22,6 +22,11 @@ finish-args:
   # "Gdk-Message: Error 71 (Protocol error) dispatching to Wayland display".
   # Disabling the DMABUF renderer avoids the protocol violation on Wayland.
   - --env=WEBKIT_DISABLE_DMABUF_RENDERER=1
+  # WebKitGTK asks the Flatpak portal for a nested web-process sandbox with
+  # --no-network, whose loopback cannot reach the UI process's bundled-asset
+  # handler. This disables ONLY WebKit's nested web-process sandbox; the app
+  # remains fully confined by the Flatpak sandbox (no --share=network).
+  - --env=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
   - --device=all
   - --talk-name=org.freedesktop.portal.Desktop
   - --filesystem=xdg-config/Squawk:create
@@ -38,7 +43,10 @@ modules:
       - ln -sf /app/lib/node_modules/pnpm/bin/pnpm.cjs /app/bin/pnpm
       - pnpm --dir ui install --frozen-lockfile --offline --store-dir /run/build/Squawk/.flatpak-deps/pnpm-store
       - pnpm --dir ui build
-      - RUSTC=/run/build/Squawk/.flatpak-deps/rust-toolchain/bin/rustc CARGO=/run/build/Squawk/.flatpak-deps/rust-toolchain/bin/cargo CARGO_HOME=/run/build/Squawk/.flatpak-deps/cargo-home cargo build --release -p squawk-app --offline
+      - test -f ui/dist/index.html
+      # `--features tauri/custom-protocol` selects Tauri's production context:
+      # embedded `ui/dist` assets served from `tauri://localhost`, never devUrl.
+      - RUSTC=/run/build/Squawk/.flatpak-deps/rust-toolchain/bin/rustc CARGO=/run/build/Squawk/.flatpak-deps/rust-toolchain/bin/cargo CARGO_HOME=/run/build/Squawk/.flatpak-deps/cargo-home cargo build --release -p squawk-app --offline --features tauri/custom-protocol
       - install -Dm755 target/release/squawk-desktop /app/bin/squawk-desktop
       - install -Dm644 models/catalog.toml /app/share/squawk/catalog.toml
       - install -Dm644 models/catalog.toml.sig /app/share/squawk/catalog.toml.sig

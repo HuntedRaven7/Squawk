@@ -22,15 +22,48 @@ flatpak override --user --env=WEBKIT_DISABLE_DMABUF_RENDERER=0 \
 
 ## Flatpak shows `GDBus.Error:org.freedesktop.portal.Error.NotAllowed`
 
-On Flatpak 1.16+ (portal v7+), WebKitGTK starts nested web-process sandboxes
-using the app's GLib ID. Squawk registers an unregistered `GApplication` with
-`$FLATPAK_ID` at startup so WebKit uses `dev.squawk.Squawk`. If your older
-portal still rejects it, disable WebKit's nested web sandbox (the app remains
-inside the Flatpak sandbox):
+On Flatpak 1.16+ (portal v7+), WebKitGTK asks the portal for nested
+web-process sandboxes using the app's GLib ID. Squawk registers an
+unregistered `GApplication` with `$FLATPAK_ID` at startup so WebKit uses
+`dev.squawk.Squawk`; it also disables WebKit's nested web-process sandbox by
+default in the Flatpak and AppImage (`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`).
+This disables **only** WebKit's nested web-process sandbox — the Flatpak app
+sandbox still applies (Squawk has no `--share=network`), and the bundled UI
+renders only local, CSP-restricted app assets. To re-enable the nested sandbox
+on a system where it works, override it back:
 
 ```sh
-flatpak override --user --env=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 dev.squawk.Squawk
+flatpak override --user --env=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=0 dev.squawk.Squawk
 ```
+
+## Webview shows `Could not connect to localhost: Connection refused`
+
+Squawk's packaged builds serve the UI from assets embedded in the binary over
+Tauri's custom `tauri://localhost` protocol — there is no localhost HTTP
+server and no Vite dev server in a Flatpak or AppImage. This WebKitGTK error
+means the binary was built in Tauri's **development** mode and tried to load
+`http://localhost:5173` instead of the bundled assets.
+
+This happened in earlier Flatpak/AppImage builds because they invoked plain
+`cargo build --release -p squawk-app`, which does not enable Tauri's
+`custom-protocol` Cargo feature; `tauri-build` then treats the build as dev
+mode and bakes in `devUrl`. The fix removes `devUrl` from the base
+`crates/squawk-app/tauri.conf.json` (dev-only overlay:
+`crates/squawk-app/tauri.dev.conf.json`) and builds releases with
+`--features tauri/custom-protocol`. Startup stderr now prints
+`squawk: frontend mode: bundled assets` for a correct production build.
+
+- **Using an official Flatpak or AppImage:** update to the latest nightly
+  Flatpak or AppImage build. If you build locally, use:
+  ```sh
+  cargo build -p squawk-app --release --features tauri/custom-protocol
+  ```
+  after `pnpm --dir ui build` (so `ui/dist/index.html` exists to embed).
+- **Developing with Vite:** start Vite first and run
+  `tauri dev --config crates/squawk-app/tauri.dev.conf.json`, which restores
+  `devUrl = http://localhost:5173` for the dev session only.
+- **Running a debug binary built by `tauri dev` directly:** it may still point
+  at `:5173`; either start Vite or rebuild with `--features tauri/custom-protocol`.
 
 ## App appears to hang on launch (no window)
 

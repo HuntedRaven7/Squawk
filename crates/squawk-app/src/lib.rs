@@ -519,10 +519,11 @@ fn init_diagnostics() {
         .try_init();
 }
 
-/// Ensure WebKitGTK inside a Flatpak uses the Flatpak app ID for its nested
-/// web-process sandbox (`--sandbox-a11y-own-name`). Without a default
-/// `GApplication`, WebKit falls back to `org.webkit.app-<hash>`, which the
-/// Flatpak portal rejects with `org.freedesktop.portal.Error.NotAllowed`.
+/// Ensure WebKitGTK inside a Flatpak uses the Flatpak app ID when talking to
+/// the portal (e.g. for a11y/D-Bus naming), even when WebKit's nested
+/// web-process sandbox is disabled. Without a default `GApplication`, WebKit
+/// falls back to `org.webkit.app-<hash>`, which the Flatpak portal rejects
+/// with `org.freedesktop.portal.Error.NotAllowed`.
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
 mod flatpak_app_id {
@@ -571,6 +572,36 @@ fn configure_webkit_wayland() {
     }
 }
 
+/// Disable WebKitGTK's *nested* web-process sandbox inside packaged Linux
+/// builds, while leaving explicit user overrides untouched.
+///
+/// Inside Flatpak, WebKitGTK asks the Flatpak portal for a nested
+/// `--no-network` bwrap sandbox; its loopback is isolated from the UI process
+/// and portal v7+ also rejects mismatched sandbox names. The bundled UI is
+/// served from `tauri://localhost` by the UI process, so no nested web-process
+/// sandbox is needed. This does NOT disable the Flatpak app sandbox (there is
+/// no `--share=network`), nor any outer confinement on the host.
+#[cfg(target_os = "linux")]
+fn configure_webkit_sandbox() {
+    let in_flatpak = std::env::var_os("FLATPAK_ID").is_some_and(|id| !id.is_empty());
+    let in_appimage = std::env::var_os("APPIMAGE").is_some_and(|p| !p.is_empty());
+    if !in_flatpak && !in_appimage {
+        return;
+    }
+    if std::env::var_os("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS").is_some()
+        || std::env::var_os("WEBKIT_FORCE_SANDBOX").is_some()
+    {
+        return;
+    }
+    // SAFETY: called once on the main thread at startup before GTK,
+    // WebKitGTK or any worker thread is spawned, so no concurrent readers.
+    #[allow(unsafe_code)]
+    unsafe {
+        std::env::set_var("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1");
+    }
+    boot("WebKit nested web-process sandbox disabled (app sandbox unchanged)");
+}
+
 /// Fail fast with a clear message instead of blocking in GTK/X11 init.
 #[cfg(target_os = "linux")]
 fn check_display() {
@@ -597,7 +628,13 @@ pub fn run() {
             boot("Flatpak WebKit application ID configured");
         }
         check_display();
+        configure_webkit_sandbox();
         configure_webkit_wayland();
+    }
+    if cfg!(dev) {
+        boot("frontend mode: development");
+    } else {
+        boot("frontend mode: bundled assets");
     }
     let state = match AppState::new() {
         Ok(state) => state,

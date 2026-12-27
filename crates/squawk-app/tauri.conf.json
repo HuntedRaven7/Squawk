@@ -5,7 +5,6 @@
   "identifier": "dev.squawk.app",
   "build": {
     "frontendDist": "../../ui/dist",
-    "devUrl": "http://localhost:5173",
     "beforeDevCommand": "pnpm --dir ../../ui dev",
     "beforeBuildCommand": "pnpm --dir ../../ui build"
   },
@@ -37,7 +36,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"
+      "csp": "default-src 'self' tauri:; script-src 'self' tauri:; style-src 'self' 'unsafe-inline'; img-src 'self' tauri: data:; connect-src 'self' tauri:; font-src 'self' tauri:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"
     }
   },
   "bundle": {
