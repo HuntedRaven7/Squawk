@@ -1053,7 +1053,7 @@ mod onnx_backend {
             }
         };
         let input_shape = input.dtype().tensor_shape();
-        if input.dtype().tensor_type() != Some(TensorElementType::Float)
+        if input.dtype().tensor_type() != Some(TensorElementType::Float32)
             || !input_shape.is_some_and(|s| s.len() == 2 && matches!(s[0], 1 | -1))
         {
             return Err(unsupported_signature(input.dtype(), None));
@@ -1081,7 +1081,9 @@ mod onnx_backend {
             Some(TensorElementType::String) if config.logits_output.is_none() => {
                 OnnxOutputKind::Text
             }
-            Some(TensorElementType::Float) if config.text_output.is_none() && !vocab.is_empty() => {
+            Some(TensorElementType::Float32)
+                if config.text_output.is_none() && !vocab.is_empty() =>
+            {
                 let shape = output.dtype().tensor_shape();
                 if !shape.is_some_and(|s| (2..=3).contains(&s.len())) {
                     return Err(unsupported_signature(input.dtype(), Some(output.dtype())));

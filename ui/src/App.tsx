@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type Config,
   DEFAULT_CONFIG,
@@ -13,6 +13,7 @@ import { Overlay, setOverlayLevel } from "./components/Overlay";
 import { Settings } from "./components/Settings";
 import { Vocabulary } from "./components/Vocabulary";
 import { t } from "./i18n";
+import { stabilizePartial } from "./partial";
 
 type Tab =
   | "models"
@@ -32,6 +33,8 @@ export function App({ api = defaultApi }: Props) {
   const [daemonStatus, setDaemonStatus] = useState<string>("unknown");
   const [recovered, setRecovered] = useState<RecoveredSession | null>(null);
   const [partial, setPartial] = useState("");
+  const [tentative, setTentative] = useState("");
+  const rawPartialRef = useRef("");
   const [finalText, setFinalText] = useState("");
 
   useEffect(() => {
@@ -50,10 +53,20 @@ export function App({ api = defaultApi }: Props) {
       .then(setDaemonStatus)
       .catch(() => setDaemonStatus("daemon offline"));
     const offLevel = api.onAudioLevel((level) => setOverlayLevel(level.rms));
-    const offPartial = api.onPartialText(setPartial);
+    const offPartial = api.onPartialText((text) => {
+      const { stable, tentative: tail } = stabilizePartial(
+        rawPartialRef.current,
+        text,
+      );
+      rawPartialRef.current = text;
+      setPartial(stable);
+      setTentative(tail);
+    });
     const offFinal = api.onFinalText((text) => {
       setFinalText((prev) => prev + text);
       setPartial("");
+      setTentative("");
+      rawPartialRef.current = "";
     });
     return () => {
       offLevel();
@@ -123,7 +136,11 @@ export function App({ api = defaultApi }: Props) {
         {tab === "overlay" && (
           <Overlay
             recording={false}
-            partial={partial || "Live preview appears here while you speak"}
+            partial={partial}
+            tentative={
+              tentative ||
+              (!partial ? "Live preview appears here while you speak" : "")
+            }
             finalText={finalText}
           />
         )}

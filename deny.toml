@@ -24,9 +24,13 @@ allow = [
 [bans]
 multiple-versions = "allow"
 wildcards = "deny"
-deny = ["reqwest", "isahc", "curl", "surf", "awc", "attohttpc"]
+deny = ["reqwest", "isahc", "curl", "surf", "awc", "attohttpc", "hyper", "hyper-util"]
+
 # `ureq` is the single HTTP client, confined to `squawk-models`.
-wrappers = { "squawk-models" = ["ureq"] }
+[[bans.deny]]
+name = "ureq"
+wrappers = ["squawk-models"]
+reason = "privacy invariant: no network code outside squawk-models"
 
 [sources]
 unknown-registry = "deny"
