@@ -34,7 +34,10 @@ jobs:
           cache-dependency-path: ui/pnpm-lock.yaml
       - run: pnpm --dir ui install --frozen-lockfile
       - run: pnpm --dir ui build
-      - run: cargo build -p squawk-app --release
+      - run: test -f ui/dist/index.html
+      # Enable Tauri's production custom-protocol feature so the UI is embedded
+      # from ui/dist and served via tauri://localhost, never from a dev server.
+      - run: cargo build -p squawk-app --release --features tauri/custom-protocol
 
       - name: Assemble AppDir and build AppImage
         env:
@@ -59,6 +62,9 @@ jobs:
           if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER:-}" ] && [ -z "${__NV_DISABLE_EXPLICIT_SYNC:-}" ]; then
             export WEBKIT_DISABLE_DMABUF_RENDERER=1
           fi
+          # Disable only WebKitGTK's nested web-process sandbox; the AppImage
+          # has no outer app sandbox, so this should not be overridden here.
+          export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="${WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS:-1}"
           exec "$HERE/usr/bin/squawk-desktop" "$@"
           EOF
           chmod +x Squawk.AppDir/AppRun Squawk.AppDir/usr/bin/squawk-desktop
