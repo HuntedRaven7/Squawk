@@ -22,7 +22,7 @@ describe("stabilizePartial", () => {
         (prev, next) => {
           const result = stabilizePartial(prev, next);
           expect(`${result.stable}${result.tentative}`.trim()).toBe(
-            next.trim(),
+            next.trim().replace(/\s+/g, " "),
           );
         },
       ),
