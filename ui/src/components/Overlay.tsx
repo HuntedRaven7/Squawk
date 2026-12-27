@@ -20,6 +20,7 @@ interface Props {
 export function Overlay({
   recording,
   partial,
+  tentative = "",
   finalText,
   catchingUp = false,
 }: Props) {
