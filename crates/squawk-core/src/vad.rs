@@ -335,13 +335,17 @@ pub mod silero {
     /// Shared by all `ort`-backed features (e.g. Silero VAD and Parakeet ASR)
     /// because `ort` permits only one [`Environment`] per process.
     pub fn ort_environment() -> ort::Result<&'static Environment> {
-        static ENVIRONMENT: OnceLock<Environment> = OnceLock::new();
-        ENVIRONMENT.get_or_try_init(|| {
-            ort::init()
-                .with_name("squawk-vad")
-                .with_telemetry(false)
-                .build()
-        })
+        static ENVIRONMENT: OnceLock<std::result::Result<Environment, String>> = OnceLock::new();
+        ENVIRONMENT
+            .get_or_init(|| {
+                ort::init()
+                    .with_name("squawk-vad")
+                    .with_telemetry(false)
+                    .build()
+                    .map_err(|e| e.to_string())
+            })
+            .as_ref()
+            .map_err(|e| ort::Error::new(format!("ONNX Runtime environment: {e}")))
     }
 
     fn build_session(model_path: &Path) -> ort::Result<Session> {

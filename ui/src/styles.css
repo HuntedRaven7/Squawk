@@ -134,6 +134,11 @@ td {
   margin: 0;
   font-weight: 600;
 }
+.overlay-tentative {
+  margin: 0;
+  opacity: 0.4;
+  font-style: italic;
+}
 .overlay-partial {
   margin: 0;
   opacity: 0.6;

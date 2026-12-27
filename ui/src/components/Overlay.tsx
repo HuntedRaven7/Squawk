@@ -3,8 +3,10 @@ import { useEffect, useRef } from "react";
 interface Props {
   /** Whether the microphone is live (visible privacy indicator). */
   recording: boolean;
-  /** Greyed streaming preview text. */
+  /** Stable streaming preview text. */
   partial: string;
+  /** Tentative tail of streaming preview text. */
+  tentative?: string;
   /** Latest committed final text. */
   finalText: string;
   /** Catching-up indicator when ASR RTF is high. */
@@ -72,6 +74,7 @@ export function Overlay({
       {catchingUp && <span className="badge">catching up</span>}
       <p className="overlay-final">{finalText}</p>
       <p className="overlay-partial">{partial}</p>
+      {tentative && <p className="overlay-tentative">{tentative}</p>}
     </output>
   );
 }
